@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>수능 Study Planner — Calendar</title>
+<style>
+  :root{
+    --bg:#f7f9fb; --card:#fff; --accent:#2b6ef6; --muted:#7a8799;
+    --success:#21b36a; --danger:#ef4444; --glass: rgba(43,110,246,0.06);
+    --shadow: 0 6px 18px rgba(12,20,40,0.06);
+    font-family: Inter, "Noto Sans KR", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:linear-gradient(180deg,#f5f8ff 0%, var(--bg) 100%);
+    color:#162029; min-height:100vh; padding:24px;
+  }
+
+  .app {
+    max-width:1100px; margin:0 auto; display:grid;
+    grid-template-columns: 1fr 380px; gap:20px;
+  }
+
+  header {
+    grid-column: 1/-1; display:flex; align-items:center; justify-content:space-between;
+    gap:12px; margin-bottom:6px;
+  }
+  .title {
+    display:flex; gap:12px; align-items:center;
+  }
+  .logo {
+    width:56px; height:56px; background:linear-gradient(135deg,var(--accent), #5cc3ff);
+    border-radius:10px; display:flex; align-items:center; justify-content:center; color:white; font-weight:700;
+    box-shadow:var(--shadow);
+  }
+  .hgroup h1{margin:0;font-size:18px}
+  .hgroup p{margin:0;color:var(--muted);font-size:13px}
+
+  .controls { display:flex; gap:8px; align-items:center;}
+  button, input[type="button"] { background:var(--card); border:1px solid #e6eefb; padding:8px 10px; border-radius:8px; cursor:pointer; font-weight:600 }
+  button.ghost { background:transparent; border:1px solid rgba(0,0,0,0.06); font-weight:600 }
+  .small { padding:6px 8px; font-size:13px }
+  .muted { color:var(--muted); font-weight:500 }
+
+  /* Calendar card */
+  .calendar-card {
+    background:var(--card); border-radius:12px; padding:18px; box-shadow:var(--shadow);
+  }
+  .month-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:8px; }
+  .nav { display:flex; gap:8px; align-items:center }
+  .nav button { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:10px; background:transparent }
+  .month-title { font-weight:700; font-size:18px }
+
+  .weekdays { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; color:var(--muted); font-size:13px; margin-bottom:8px; padding:0 6px; }
+  .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:8px; }
+  .day {
+    min-height:88px; background:linear-gradient(180deg, rgba(255,255,255,0.9), var(--card));
+    border-radius:10px; padding:8px; border:1px solid transparent; position:relative; cursor:pointer;
+    transition:transform .08s ease, box-shadow .12s ease;
+  }
+  .day:hover { transform:translateY(-4px); box-shadow:0 8px 20px rgba(16,24,40,0.06) }
+  .day.inactive { opacity:0.28; cursor:default; transform:none; box-shadow:none }
+  .day .date { font-weight:700; font-size:13px; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .day .date .dot { width:8px;height:8px;border-radius:50%; background:var(--accent); display:inline-block }
+  .day.today { box-shadow:0 6px 18px rgba(43,110,246,0.12); border:1px solid rgba(43,110,246,0.12) }
+  .badges { margin-top:8px; display:flex; flex-direction:column; gap:6px; }
+
+  .task-badge { display:flex; align-items:center; justify-content:space-between; background:var(--glass); padding:6px 8px; border-radius:8px; font-size:12px; color:var(--muted) }
+  .task-badge .subject { font-weight:700; color:#0f1724; font-size:12px }
+  .progress-indicator { display:flex; gap:6px; align-items:center }
+  .cnt { font-weight:700; color:var(--accent); min-width:28px; text-align:center }
+
+  /* Side panel / Day modal */
+  .panel {
+    background:var(--card); border-radius:12px; padding:18px; box-shadow:var(--shadow); height:calc(100vh - 110px); overflow:auto;
+    position:sticky; top:24px;
+  }
+  .panel-header { display:flex; align-items:center; justify-content:space-between; gap:8px }
+  .panel h2{margin:0;font-size:16px}
+  .stat { color:var(--muted); font-size:13px }
+  .add-form { display:flex; gap:8px; margin-top:12px; align-items:flex-start }
+  .add-form input[type="text"], .add-form input[type="date"], .add-form select, .add-form textarea {
+    border:1px solid #e6eefb; padding:8px; border-radius:8px; font-size:13px; width:100%;
+  }
+  .add-form textarea { min-height:64px; resize:vertical }
+  .tag { background:#f1f6ff; color:var(--accent); padding:4px 8px; border-radius:999px; font-size:12px; margin-right:6px }
+
+  .task-list { margin-top:16px; display:flex; flex-direction:column; gap:10px }
+  .task {
+    display:flex; gap:10px; align-items:flex-start; padding:10px; border-radius:10px; border:1px solid #f0f4fb; background:linear-gradient(180deg,#fff,#fbfdff);
+  }
+  .task .left { display:flex; gap:10px; align-items:center; width:100% }
+  .task .left label { display:flex; gap:8px; align-items:center; cursor:pointer; width:100% }
+  .task .left .title { font-weight:700; font-size:14px }
+  .task .meta { font-size:12px; color:var(--muted) }
+  .task .actions { display:flex; gap:6px; align-items:center }
+  .task.completed .title { text-decoration:line-through; opacity:0.5; color: #6b7280; }
+  .task.completed { opacity:0.75; background:transparent }
+
+  .iconbtn { background:transparent; border:0; padding:6px; border-radius:8px; cursor:pointer }
+  .footer-small { margin-top:12px; color:var(--muted); font-size:13px }
+
+  /* responsive */
+  @media (max-width:980px){
+    .app { grid-template-columns: 1fr; padding:16px }
+    .panel { position:relative; height:auto; top:0 }
+  }
+</style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="수능 Study Planner">
+    <header>
+      <div class="title">
+        <div class="logo">수능</div>
+        <div class="hgroup">
+          <h1>수능 Study Planner</h1>
+          <p class="muted">Calendar-based daily study planning · local only</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div id="countdown" class="muted small" title="수능 D-day"></div>
+        <button id="settingsBtn" class="small ghost" title="Settings">설정</button>
+        <button id="randomQuote" class="small">동기 부여</button>
+      </div>
+    </header>
+
+    <main class="calendar-card" aria-label="Calendar">
+      <div class="month-row">
+        <div class="nav">
+          <button id="prevMonth" aria-label="Previous month">&lt;</button>
+          <button id="todayBtn" class="small">오늘</button>
+          <button id="nextMonth" aria-label="Next month">&gt;</button>
+        </div>
+        <div class="month-title" id="monthTitle">2025년 8월</div>
+        <div class="muted" id="monthSummary">이번 달: 0 / 0 완료</div>
+      </div>
+
+      <div class="weekdays" aria-hidden="true">
+        <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
+      </div>
+
+      <div class="grid" id="calendarGrid" role="grid"></div>
+      <p class="footer-small">클릭해서 해당 날짜의 계획을 추가하세요. 좌우 화살표로 월을 이동합니다.</p>
+    </main>
+
+    <aside class="panel" id="dayPanel" aria-live="polite">
+      <div class="panel-header">
+        <div>
+          <h2 id="panelDate">날짜 선택</h2>
+          <div class="stat" id="panelStat">0 / 0 완료</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="exportBtn" class="small">내보내기</button>
+          <button id="clearDay" class="small ghost">해당일 비우기</button>
+        </div>
+      </div>
+
+      <form id="addForm" class="add-form" onsubmit="return false;" aria-label="Add task form">
+        <input type="text" id="taskText" placeholder="예: 영어 단어 50개 외우기" aria-label="Task" required />
+        <div style="display:flex;flex-direction:column;gap:8px;width:180px">
+          <select id="subjectSelect" aria-label="Subject">
+            <option value="">과목 선택</option>
+            <option>국어</option><option>수학</option><option>영어</option><option>한국사</option>
+            <option>탐구</option><option>제2외국어</option><option>기타</option>
+          </select>
+          <input type="text" id="tagInput" placeholder="태그 (쉼표로 구분)" aria-label="Tags" />
+          <div style="display:flex;gap:6px">
+            <button id="addTaskBtn" class="small">추가</button>
+            <button id="cancelEdit" class="small ghost" style="display:none">취소</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="task-list" id="taskList" aria-live="polite" aria-atomic="true"></div>
+
+      <div style="margin-top:16px;display:flex;justify-content:space-between;align-items:center">
+        <div class="muted">전체 진행: <span id="monthProgress">0/0</span></div>
+        <div class="muted" id="quoteLine">오늘의 명언: 열심히 하자!</div>
+      </div>
+
+      <div style="margin-top:14px">
+        <label class="muted">수능 날짜 설정</label>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input type="date" id="examDate" />
+          <button id="saveExamDate" class="small">저장</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+<script>
+(() => {
+  // Small local helpers + state
+  const qs = s => document.querySelector(s);
+  const qsa = s => document.querySelectorAll(s);
+  const LS_KEY = 'suneung_planner_v1';
+  const SETTINGS_KEY = 'suneung_planner_settings_v1';
+
+  const today = new Date();
+  let viewYear = today.getFullYear();
+  let viewMonth = today.getMonth(); // 0-index
+  let selectedDate = formatDate(today);
+  const quotes = [
+    "오늘의 작은 노력이 내일의 큰 기회가 됩니다.",
+    "꾸준함은 가장 강력한 무기입니다.",
+    "한 걸음씩, 당신의 페이스를 믿으세요.",
+    "집중은 시간을 능가한다.",
+    "포기하지 마세요. 결과는 쌓입니다."
+  ];
+
+  // Load storage
+  function loadStore(){
+    try {
+      return JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+    } catch(e){ console.warn('storage parse', e); return {}; }
+  }
+  function saveStore(data){
+    localStorage.setItem(LS_KEY, JSON.stringify(data));
+  }
+  function loadSettings(){
+    try {
+      return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    } catch(e){ return {} }
+  }
+  function saveSettings(s){
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  }
+
+  let store = loadStore();
+  let settings = loadSettings();
+
+  // Use default exam date if not set (Nov 13, 2025 as a reasonable default)
+  if(!settings.examDate){
+    const defaultExam = new Date(today.getFullYear(), 10, 13); // Nov 13 current year
+    settings.examDate = defaultExam.toISOString().slice(0,10);
+    saveSettings(settings);
+  }
+
+  // Utilities
+  function formatDate(d){
+    if(typeof d === 'string') return d;
+    const y = d.getFullYear(), m = ('0'+(d.getMonth()+1)).slice(-2), day = ('0'+d.getDate()).slice(-2);
+    return `${y}-${m}-${day}`;
+  }
+  function parseYMD(s){
+    const [y,m,d] = s.split('-').map(Number);
+    return new Date(y, m-1, d);
+  }
+  function startOfMonth(y,m){ return new Date(y,m,1); }
+  function daysInMonth(y,m){ return new Date(y,m+1,0).getDate(); }
+
+  // Render calendar grid
+  const calendarGrid = qs('#calendarGrid');
+  const monthTitle = qs('#monthTitle');
+  const monthSummary = qs('#monthSummary');
+  const panelDate = qs('#panelDate');
+  const panelStat = qs('#panelStat');
+  const taskListEl = qs('#taskList');
+  const quoteLine = qs('#quoteLine');
+  const countdownEl = qs('#countdown');
+  const examDateInput = qs('#examDate');
+
+  function renderCalendar(){
+    calendarGrid.innerHTML = '';
+    const y = viewYear, m = viewMonth;
+    const first = startOfMonth(y,m);
+    const startDay = first.getDay(); // 0 (Sun) - 6
+    const totalDays = daysInMonth(y,m);
+    const prevDays = startDay;
+    // compute previous month tail if any
+    const cells = [];
+    // prev month info
+    const prevMonth = new Date(y, m, 0);
+    const prevTotal = prevMonth.getDate();
+    for(let i=prevTotal - prevDays +1; i<=prevTotal; i++){
+      const d = new Date(y, m-1, i);
+      cells.push({date: formatDate(d), day:i, inactive:true});
+    }
+    for(let i=1;i<=totalDays;i++){
+      const d = new Date(y,m,i);
+      cells.push({date: formatDate(d), day:i, inactive:false});
+    }
+    // fill to complete weeks (multiple of 7)
+    while(cells.length % 7 !== 0){
+      const nextIndex = cells.length - (startDay + totalDays);
+      const d = new Date(y,m+1, nextIndex+1);
+      cells.push({date: formatDate(d), day:d.getDate(), inactive:true});
+    }
+
+    // month title & monthly summary
+    const monthLabel = `${y}년 ${m+1}월`;
+    monthTitle.textContent = monthLabel;
+
+    // monthly summary: count all tasks/completed in this month
+    let total = 0, comp = 0;
+    const prefix = `${y}-${('0'+(m+1)).slice(-2)}-`;
+    Object.keys(store).forEach(k=>{
+      if(k.startsWith(prefix)){
+        total += store[k].length;
+        comp += store[k].filter(t=>t.completed).length;
+      }
+    });
+    monthSummary.textContent = `이번 달: ${comp} / ${total} 완료`;
+    qs('#monthProgress').textContent = `${comp}/${total}`;
+
+    // build DOM
+    cells.forEach(c=>{
+      const el = document.createElement('div');
+      el.className = 'day' + (c.inactive ? ' inactive':'');
+      if(!c.inactive && c.date === formatDate(today)) el.classList.add('today');
+      el.setAttribute('data-date', c.date);
+      el.setAttribute('role','gridcell');
+      // date row
+      const dateRow = document.createElement('div');
+      dateRow.className = 'date';
+      const dateLeft = document.createElement('div');
+      dateLeft.textContent = c.day;
+      const dots = document.createElement('div');
+      dots.style.display='flex';
+      dots.style.alignItems='center';
+      dots.style.gap='6px';
+      // small completed / total indicator
+      const tasks = store[c.date] || [];
+      if(tasks.length){
+        const badge = document.createElement('div');
+        badge.style.fontSize='12px';
+        const completed = tasks.filter(t=>t.completed).length;
+        badge.innerHTML = `<span style="font-weight:700;color:${completed? 'var(--success)':'var(--accent)'}">${completed}</span>/<span style="color:var(--muted)">${tasks.length}</span>`;
+        dots.appendChild(badge);
+      }
+      dateRow.appendChild(dateLeft);
+      dateRow.appendChild(dots);
+      el.appendChild(dateRow);
+
+      // preview badges: show up to 3 subjects
+      if(tasks.length){
+        const badges = document.createElement('div');
+        badges.className = 'badges';
+        tasks.slice(0,3).forEach(t=>{
+          const tb = document.createElement('div');
+          tb.className = 'task-badge';
+          tb.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><span class="subject">${t.subject||'기타'}</span><span class="muted" style="font-size:12px">${t.title}</span></div>
+                          <div class="progress-indicator"><span class="cnt">${t.completed ? '✓' : ''}</span></div>`;
+          badges.appendChild(tb);
+        });
+        el.appendChild(badges);
+      }
+
+      // click handler
+      if(!c.inactive){
+        el.addEventListener('click', ()=> {
+          selectedDate = c.date;
+          openDayPanel(c.date);
+        });
+      }
+
+      calendarGrid.appendChild(el);
+    });
+  }
+
+  // Panel interactions
+  function openDayPanel(dateStr){
+    panelDate.textContent = dateStr + ' (' + getWeekdayName(parseYMD(dateStr)) + ')';
+    selectedDate = dateStr;
+    qs('#taskText').value = '';
+    qs('#tagInput').value = '';
+    qs('#subjectSelect').value = '';
+    renderTaskList(dateStr);
+    // highlight day in calendar? keep simple
+  }
+
+  function getWeekdayName(d){
+    const arr = ['일','월','화','수','목','금','토'];
+    return arr[d.getDay()];
+  }
+
+  function renderTaskList(dateStr){
+    taskListEl.innerHTML = '';
+    const tasks = store[dateStr] || [];
+    // stats
+    const total = tasks.length, comp = tasks.filter(t=>t.completed).length;
+    panelStat.textContent = `${comp} / ${total} 완료`;
+
+    if(!tasks.length){
+      const p = document.createElement('div'); p.className='muted'; p.textContent = '해당일 계획이 없습니다. 추가해보세요!';
+      taskListEl.appendChild(p);
+      return;
+    }
+
+    tasks.forEach(t=>{
+      const div = document.createElement('div'); div.className = 'task' + (t.completed ? ' completed' : '');
+      const left = document.createElement('div'); left.className='left';
+      const label = document.createElement('label');
+      const checkbox = document.createElement('input'); checkbox.type='checkbox'; checkbox.checked = !!t.completed;
+      checkbox.addEventListener('change', e=>{
+        t.completed = checkbox.checked;
+        saveTaskChange(dateStr, t);
+      });
+      const meta = document.createElement('div'); meta.style.display='flex'; meta.style.flexDirection='column';
+      const title = document.createElement('div'); title.className='title'; title.textContent = t.title;
+      const m2 = document.createElement('div'); m2.className='meta';
+      m2.innerHTML = `${t.subject ? '<span class="tag">'+t.subject+'</span>' : ''} ${t.tags ? '<span style="color:var(--muted)">'+t.tags+'</span>':''}`;
+      meta.appendChild(title); meta.appendChild(m2);
+
+      label.appendChild(checkbox); label.appendChild(meta);
+      left.appendChild(label);
+
+      const actions = document.createElement('div'); actions.className='actions';
+      const editBtn = document.createElement('button'); editBtn.className='iconbtn'; editBtn.title='Edit'; editBtn.innerHTML='✏️';
+      editBtn.addEventListener('click', (ev)=>{
+        ev.stopPropagation();
+        startEditTask(dateStr, t);
+      });
+      const delBtn = document.createElement('button'); delBtn.className='iconbtn'; delBtn.title='Delete'; delBtn.innerHTML='🗑️';
+      delBtn.addEventListener('click', (ev)=>{ ev.stopPropagation(); deleteTask(dateStr, t.id); });
+      actions.appendChild(editBtn); actions.appendChild(delBtn);
+
+      div.appendChild(left); div.appendChild(actions);
+      taskListEl.appendChild(div);
+    });
+  }
+
+  function saveTaskChange(dateStr, task){
+    const arr = store[dateStr] || [];
+    const idx = arr.findIndex(x=>x.id===task.id);
+    if(idx>=0) arr[idx]=task;
+    else arr.push(task);
+    store[dateStr]=arr;
+    saveStore(store);
+    renderTaskList(dateStr);
+    renderCalendar();
+  }
+
+  function addTask(dateStr, task){
+    store[dateStr] = store[dateStr] || [];
+    store[dateStr].push(task);
+    saveStore(store);
+    renderTaskList(dateStr);
+    renderCalendar();
+  }
+
+  function deleteTask(dateStr, id){
+    if(!confirm('정말 삭제하시겠어요?')) return;
+    store[dateStr] = (store[dateStr] || []).filter(t=>t.id!==id);
+    if(store[dateStr].length===0) delete store[dateStr];
+    saveStore(store);
+    renderTaskList(dateStr);
+    renderCalendar();
+  }
+
+  // Add form handlers / edit
+  let editing = null;
+  const addForm = qs('#addForm');
+  const taskText = qs('#taskText');
+  const subjectSelect = qs('#subjectSelect');
+  const tagInput = qs('#tagInput');
+  const addTaskBtn = qs('#addTaskBtn');
+  const cancelEdit = qs('#cancelEdit');
+
+  addTaskBtn.addEventListener('click', ()=> {
+    const title = taskText.value.trim();
+    if(!title) return alert('할 일을 입력하세요.');
+    const subject = subjectSelect.value;
+    const tags = tagInput.value.split(',').map(s=>s.trim()).filter(Boolean).join(', ');
+    if(editing){
+      editing.title = title;
+      editing.subject = subject;
+      editing.tags = tags;
+      editing.updatedAt = Date.now();
+      saveTaskChange(selectedDate, editing);
+      editing = null;
+      cancelEdit.style.display='none';
+      addTaskBtn.textContent='추가';
+    } else {
+      const task = { id: 't'+Date.now()+Math.floor(Math.random()*1000), title, subject, tags, completed:false, createdAt:Date.now() };
+      addTask(selectedDate, task);
+    }
+    taskText.value=''; subjectSelect.value=''; tagInput.value='';
+  });
+
+  cancelEdit.addEventListener('click', ()=>{
+    editing = null; cancelEdit.style.display='none'; addTaskBtn.textContent='추가';
+    taskText.value=''; subjectSelect.value=''; tagInput.value='';
+  });
+
+  function startEditTask(dateStr, task){
+    editing = task;
+    taskText.value = task.title || '';
+    subjectSelect.value = task.subject || '';
+    tagInput.value = task.tags || '';
+    cancelEdit.style.display='inline-block';
+    addTaskBtn.textContent='저장';
+  }
+
+  // Clear day / export
+  qs('#clearDay').addEventListener('click', ()=>{
+    if(!confirm('해당일의 모든 계획을 삭제합니까?')) return;
+    delete store[selectedDate];
+    saveStore(store);
+    renderTaskList(selectedDate);
+    renderCalendar();
+  });
+  qs('#exportBtn').addEventListener('click', ()=>{
+    const data = { exportedAt: new Date().toISOString(), store };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `suneung_plans_${selectedDate}.json`; a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // Month navigation
+  qs('#prevMonth').addEventListener('click', ()=> { viewMonth--; if(viewMonth<0){ viewMonth=11; viewYear--; } renderCalendar(); });
+  qs('#nextMonth').addEventListener('click', ()=> { viewMonth++; if(viewMonth>11){ viewMonth=0; viewYear++; } renderCalendar(); });
+  qs('#todayBtn').addEventListener('click', ()=> { viewYear = today.getFullYear(); viewMonth = today.getMonth(); selectedDate = formatDate(today); renderCalendar(); openDayPanel(selectedDate); });
+
+  // Settings & quotes & countdown
+  function showRandomQuote(){
+    const q = quotes[Math.floor(Math.random()*quotes.length)];
+    quoteLine.textContent = '오늘의 명언: ' + q;
+  }
+  qs('#randomQuote').addEventListener('click', showRandomQuote);
+
+  // Countdown
+  function updateCountdown(){
+    const ex = settings.examDate || new Date().toISOString().slice(0,10);
+    const exDate = parseYMD(ex);
+    const now = new Date();
+    const diffDays = Math.ceil((exDate - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / (1000*60*60*24));
+    countdownEl.textContent = `D${diffDays>=0?'-'+diffDays: '+'+Math.abs(diffDays)} 수능 (${ex})`;
+    // set input value
+    examDateInput.value = ex;
+  }
+  qs('#saveExamDate').addEventListener('click', ()=>{
+    const v = examDateInput.value;
+    if(!v) return alert('날짜를 선택하세요.');
+    settings.examDate = v;
+    saveSettings(settings);
+    updateCountdown();
+    alert('수능 날짜 저장됨: ' + v);
+  });
+  qs('#settingsBtn').addEventListener('click', ()=> {
+    const v = prompt('수능 날짜를 YYYY-MM-DD 형식으로 입력하세요.', settings.examDate || '');
+    if(v){
+      // validate simple
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(v)) return alert('잘못된 형식입니다.');
+      settings.examDate = v; saveSettings(settings); updateCountdown();
+    }
+  });
+
+  // init
+  function init(){
+    renderCalendar();
+    openDayPanel(selectedDate);
+    showRandomQuote();
+    updateCountdown();
+  }
+
+  // quick keyboard: Enter in task input adds
+  taskText.addEventListener('keydown', (e)=> { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); addTaskBtn.click(); } });
+
+  // Expose some small debug on window for convenience (not required)
+  window.__planner = { store, save: ()=>{ saveStore(store); renderCalendar(); } };
+
+  init();
+
+  // Periodically update month summary (if other tabs changed localStorage)
+  window.addEventListener('storage', (e)=> {
+    if(e.key === LS_KEY) { store = loadStore(); renderCalendar(); renderTaskList(selectedDate); }
+    if(e.key === SETTINGS_KEY) { settings = loadSettings(); updateCountdown(); }
+  });
+})();
+</script>
+</body>
+</html>
